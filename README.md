@@ -6,7 +6,7 @@ A lightweight local web interface for Apple [`container`](https://github.com/app
 
 [中文](#中文说明) · [English](#english-guide)
 
-**源码 / Source v2.30.0 · [已发布 PKG v2.28.2 / Published PKG](https://github.com/zeal-odoo/ContainerGui/releases/tag/v2.28.2)** · Apple `container` `1.3.x / 1.4.x (≥1.4.1) / 1.5.x / 1.6.x / 1.7.x (≥1.7.1)` · `http://127.0.0.1:8787`
+**源码 / Source v2.30.1 · [已发布 PKG v2.28.2 / Published PKG](https://github.com/zeal-odoo/ContainerGui/releases/tag/v2.28.2)** · Apple `container` `1.3.x / 1.4.x (≥1.4.1) / 1.5.x / 1.6.x / 1.7.x (≥1.7.1)` · `http://127.0.0.1:8787`
 
 v2.30.0 在“硬盘健康”页面新增累计使用时间，以“几年/几月/几天”显示硬盘累计通电时长，并保留原始小时数。健康、空间和时间信息在页面可见时每 5 秒自动更新。继续兼容 Apple Container 1.7.1 及原有版本范围，GUI 不会自动安装或重启引擎。
 
