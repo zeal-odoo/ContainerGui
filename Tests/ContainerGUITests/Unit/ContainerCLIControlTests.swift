@@ -24,6 +24,31 @@ final class ContainerCLIControlTests: XCTestCase {
         XCTAssertFalse(mutation.arguments.contains("--force"))
     }
 
+    func testCleanTargetsOnlyOneRunningContainerAndChecksCLIAcknowledgment() async throws {
+        for reply in ["demo\n", "another\n"] {
+            let executor = ScriptedCommandExecutor(steps: [
+                .success(versionResult()), .success(listResult(id: "demo", state: "running")),
+                .success(CommandResult(stdout: Data(reply.utf8), stderr: Data(), exitCode: 0, duration: .zero)),
+                .success(listResult(id: "demo", state: "running")),
+            ])
+            let outcome = try await makeClient(executor).cleanContainer(id: "demo")
+            XCTAssertEqual(outcome.matchedExpectation, reply == "demo\n")
+            let calls = await executor.requests.map(\.arguments)
+            XCTAssertEqual(calls.filter { $0.first == "clean" }, [["clean", "demo"]])
+        }
+        let stopped = ScriptedCommandExecutor(steps: [
+            .success(versionResult()), .success(listResult(id: "demo", state: "stopped")),
+        ])
+        do {
+            _ = try await makeClient(stopped).cleanContainer(id: "demo")
+            XCTFail("Cleaning a stopped container must fail")
+        } catch let problem as ProblemDetail {
+            XCTAssertEqual(problem.code, .stateConflict)
+        }
+        let requests = await stopped.requests
+        XCTAssertFalse(requests.contains { $0.arguments.first == "clean" })
+    }
+
     func testGracefulStopUsesTenSecondsAndNoBroadFlags() async throws {
         let executor = ScriptedCommandExecutor(steps: [
             .success(versionResult()), .success(listResult(id: "demo", state: "running")),

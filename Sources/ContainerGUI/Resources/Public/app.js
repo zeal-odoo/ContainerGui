@@ -31,10 +31,10 @@ let toastVisibilityTimer = null;
 let toastExitTimer = null;
 
 const elements = Object.fromEntries([
-  "pageTitle", "containersSection", "diskHealthSection", "detailState", "detailExtraFacts", "workspaceOperationStatus",
+  "pageTitle", "containersSection", "volumesSection", "diskHealthSection", "detailState", "detailExtraFacts", "workspaceOperationStatus",
   "appVersionBadge", "checkUpdatesButton", "versionBadge", "healthCard", "healthLabel", "healthDetail",
   "startSystemButton", "systemStartHint", "systemOperationStatus",
-  "totalCount", "runningCount", "stoppedCount", "observedAt", "searchInput",
+  "totalCount", "runningCount", "stoppedCount", "observedAt", "searchInput", "labelInput", "labelOptions",
   "hostUsageStatus", "hostCPUValue", "hostCPUDetail", "hostCPUMeter",
   "hostMemoryValue", "hostMemoryDetail", "hostMemoryMeter",
   "anePowerStatus", "anePowerValue", "anePowerWindow", "aneUtilizationValue",
@@ -107,7 +107,7 @@ const healthLabels = {
 
 function renderWorkspace() {
   const requested = window.location.hash.slice(1);
-  const view = ["containers", "images", "registry", "disks"].includes(requested) ? requested : "containers";
+  const view = ["containers", "images", "registry", "volumes", "disks"].includes(requested) ? requested : "containers";
   if (state.activeView === "containers" && view !== "containers") {
     stopFollowingLogs("已停止跟随");
     globalThis.ContainerGUIAILogs?.setContainer(null);
@@ -117,10 +117,12 @@ function renderWorkspace() {
   elements.containersSection.hidden = view !== "containers";
   elements.imagesSection.hidden = view !== "images";
   elements.remoteRegistrySection.hidden = view !== "registry";
+  elements.volumesSection.hidden = view !== "volumes";
+  globalThis.ContainerGUIVolumes?.setActive(view === "volumes");
   elements.diskHealthSection.hidden = view !== "disks";
   globalThis.ContainerGUIDisks?.setActive(view === "disks");
-  elements.pageTitle.textContent = { containers: "容器", images: "本机镜像", registry: "镜像仓库", disks: "硬盘健康" }[view];
-  elements.openCreateContainerButton.hidden = view === "registry" || view === "disks";
+  elements.pageTitle.textContent = { containers: "容器", images: "本机镜像", registry: "镜像仓库", volumes: "数据卷", disks: "硬盘健康" }[view];
+  elements.openCreateContainerButton.hidden = view === "registry" || view === "disks" || view === "volumes";
   for (const link of document.querySelectorAll("[data-view]")) {
     if (link.dataset.view === view) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
@@ -345,7 +347,14 @@ function portMappingsText(summary) {
 function renderContainers() {
   const locale = globalThis.ContainerGUII18n?.locale() || "zh-Hans";
   const query = elements.searchInput.value.trim().toLocaleLowerCase(locale);
+  const filters = elements.labelInput.value.split(/[,，]/).map((part) => part.trim()).filter(Boolean);
   const visible = state.containers.filter((container) =>
+    filters.every((filter) => {
+      const separator = filter.indexOf("=");
+      const key = separator < 0 ? filter : filter.slice(0, separator);
+      return Object.hasOwn(container.labels || {}, key) &&
+        (separator < 0 || container.labels[key] === filter.slice(separator + 1));
+    }) &&
     [container.displayName, container.id, container.imageReference]
       .filter(Boolean)
       .some((value) => value.toLocaleLowerCase(locale).includes(query))
@@ -548,6 +557,14 @@ function renderMetricCell(cell, metric) {
 }
 
 function updateStatistics(snapshot) {
+  const labels = new Set();
+  for (const container of snapshot.items) {
+    for (const [key, value] of Object.entries(container.labels || {})) {
+      labels.add(key);
+      if (value !== "[REDACTED]") labels.add(key + "=" + value);
+    }
+  }
+  elements.labelOptions.replaceChildren(...[...labels].sort().map((value) => new Option(value, value)));
   elements.totalCount.textContent = String(snapshot.items.length);
   elements.runningCount.textContent = String(snapshot.items.filter((item) => item.state === "running").length);
   elements.stoppedCount.textContent = String(snapshot.items.filter((item) => item.state === "stopped").length);
@@ -1341,6 +1358,10 @@ function renderFacts(summary) {
     ["IPv4", summary.ipv4Address || "—"],
     ["端口映射（本机 → 容器）", portMappingsText(summary)]
   ];
+  if (summary.volumeMounts?.length) essentials.push(["数据卷", summary.volumeMounts.map((mount) => mount.name).join(", ")]);
+  if (Object.keys(summary.labels || {}).length) {
+    essentials.push(["标签", Object.entries(summary.labels).map(([key, value]) => key + "=" + value).join("\n")]);
+  }
   const facts = [
     ["完整标识", summary.id], ["状态", stateLabels[summary.state] || stateLabels.unknown],
     ["原始状态", summary.rawState || "—"], ["镜像", summary.imageReference || "—"],
@@ -1357,7 +1378,7 @@ function renderFacts(summary) {
       term.textContent = label;
       const description = document.createElement("dd");
       description.textContent = value;
-      if (label === "端口映射（本机 → 容器）") description.className = "container-ports";
+      if (label === "标签" || label === "端口映射（本机 → 容器）") description.className = "container-ports";
       target.append(term, description);
     }
   }
@@ -1376,7 +1397,13 @@ function renderActions(summary) {
     restartButton.textContent = "重启容器";
     restartButton.disabled = state.submitting;
     restartButton.addEventListener("click", () => restartContainer(summary));
-    elements.containerActions.append(restartButton);
+    const cleanButton = document.createElement("button");
+    cleanButton.type = "button";
+    cleanButton.className = "button secondary";
+    cleanButton.textContent = "回收空闲空间";
+    cleanButton.disabled = state.submitting;
+    cleanButton.addEventListener("click", () => cleanContainer(summary));
+    elements.containerActions.append(cleanButton, restartButton);
     button.textContent = "正常停止";
     button.addEventListener("click", () => stopContainer(summary));
   } else if (["stopped", "created"].includes(summary.state)) {
@@ -1471,6 +1498,17 @@ async function stopContainer(summary, statusElement = elements.operationStatus) 
   if (confirmed) {
     await submitContainerOperation("stop", summary.id, { confirmationTarget: summary.id }, statusElement);
   }
+}
+
+async function cleanContainer(summary) {
+  const confirmed = await requestConfirmation(
+    "回收空闲空间",
+    "对该容器的可写根文件系统及可写块设备挂载执行 TRIM。保留文件和数据卷，实际释放量取决于空闲块。",
+    summary.id,
+    "确认回收",
+    false
+  );
+  if (confirmed) await submitContainerOperation("clean", summary.id, { confirmationTarget: summary.id });
 }
 
 async function restartContainer(summary) {
@@ -2293,6 +2331,7 @@ window.addEventListener("hashchange", () => {
   elements.pageTitle.focus({ preventScroll: true });
 });
 elements.searchInput.addEventListener("input", renderContainers);
+elements.labelInput.addEventListener("input", renderContainers);
 elements.checkUpdatesButton.addEventListener("click", () => checkForUpdates());
 elements.startSystemButton.addEventListener("click", startSystem);
 elements.closeUpdateDialogButton.addEventListener("click", () => closeDialog(elements.updateDialog, "dismiss"));
@@ -2386,6 +2425,7 @@ document.addEventListener("container-gui-language-change", () => {
 window.setInterval(() => {
   if (document.visibilityState === "visible") refreshDashboard();
 }, REFRESH_INTERVAL_MS);
+globalThis.ContainerGUIVolumes = globalThis.VolumeDashboard.start(fetchJSON, formatBytes);
 globalThis.ContainerGUIDisks = globalThis.ContainerGUIDiskHealth.start(fetchJSON, formatBytes);
 renderWorkspace();
 loadApplicationVersion();

@@ -3,6 +3,7 @@ import Foundation
 enum OperationKind: String, Codable, Sendable {
     case startContainer
     case stopContainer
+    case cleanContainer
     case restartContainer
     case runContainer
     case deleteContainer

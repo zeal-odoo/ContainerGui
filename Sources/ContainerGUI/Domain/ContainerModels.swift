@@ -71,6 +71,8 @@ struct ContainerSummary: Codable, Equatable, Sendable {
     let ipv6Address: String?
     let createdAt: Date?
     let publishedPorts: [ContainerPublishedPort]?
+    let labels: [String: String]?
+    let volumeMounts: [VolumeMount]?
     let ssh: ContainerSSHConnection?
     let observedAt: Date
 
@@ -85,6 +87,8 @@ struct ContainerSummary: Codable, Equatable, Sendable {
         ipv6Address: String?,
         createdAt: Date?,
         publishedPorts: [ContainerPublishedPort]? = nil,
+        labels: [String: String]? = nil,
+        volumeMounts: [VolumeMount]? = nil,
         ssh: ContainerSSHConnection? = nil,
         observedAt: Date
     ) {
@@ -98,6 +102,8 @@ struct ContainerSummary: Codable, Equatable, Sendable {
         self.ipv6Address = ipv6Address
         self.createdAt = createdAt
         self.publishedPorts = publishedPorts
+        self.labels = labels
+        self.volumeMounts = volumeMounts
         self.ssh = ssh
         self.observedAt = observedAt
     }

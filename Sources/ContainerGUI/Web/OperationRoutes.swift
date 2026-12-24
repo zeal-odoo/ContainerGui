@@ -51,6 +51,24 @@ final class ContainerControlService<Controller: ContainerControlling>: Sendable 
         return operation
     }
 
+    func submitClean(id: String, confirmationTarget: String, idempotencyKey: String) async throws -> Operation {
+        guard confirmationTarget == id else { throw ProblemDetail(code: .confirmationMismatch) }
+        let fingerprint = "cleanContainer:\(id)"
+        if let existing = try await coordinator.existing(
+            idempotencyKey: idempotencyKey, fingerprint: fingerprint
+        ) { return existing }
+        guard try await currentContainer(id: id).state == .running else { throw ProblemDetail(code: .stateConflict) }
+        let operation = try await coordinator.create(
+            idempotencyKey: idempotencyKey,
+            fingerprint: fingerprint,
+            kind: .cleanContainer,
+            target: .container(id: id),
+            safeRequestSummary: ["containerId": .string(id)]
+        )
+        Task { await execute(operation: operation, expectedState: .running) }
+        return operation
+    }
+
     func submitRestart(id: String, confirmationTarget: String, idempotencyKey: String) async throws -> Operation {
         guard confirmationTarget == id else { throw ProblemDetail(code: .confirmationMismatch) }
         let fingerprint = "restartContainer:\(id)"
@@ -104,6 +122,8 @@ final class ContainerControlService<Controller: ContainerControlling>: Sendable 
             switch operation.kind {
             case .startContainer:
                 outcome = try await controller.startContainer(id: operation.target.id)
+            case .cleanContainer:
+                outcome = try await controller.cleanContainer(id: operation.target.id)
             case .stopContainer:
                 outcome = try await controller.stopContainer(id: operation.target.id)
             default:

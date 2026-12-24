@@ -746,6 +746,10 @@ private actor StubImageManager: ImageReading, ResourceMutating, ContainerControl
         return ContainerControlOutcome(exitCode: 0, observedContainer: summary, matchedExpectation: true)
     }
 
+    func cleanContainer(id _: String) async throws -> ContainerControlOutcome {
+        throw ProblemDetail(code: .stateConflict)
+    }
+
     func stopContainer(id _: String) async throws -> ContainerControlOutcome {
         let summary = container(state: .stopped)
         return ContainerControlOutcome(exitCode: 0, observedContainer: summary, matchedExpectation: true)

@@ -67,6 +67,7 @@ protocol ContainerControlling: Sendable {
     func listContainers() async throws -> ContainerList
     func startContainer(id: String) async throws -> ContainerControlOutcome
     func stopContainer(id: String) async throws -> ContainerControlOutcome
+    func cleanContainer(id: String) async throws -> ContainerControlOutcome
     func deleteContainer(id: String) async throws -> ContainerDeleteOutcome
 }
 
@@ -212,6 +213,13 @@ final class ContainerCLIClient: ContainerReading, SystemControlling, ContainerMe
         let result = try await execute(["list", "--all", "--format", "json"])
         guard result.exitCode == 0 else { throw ContainerCLIError.nonZeroExit(result.exitCode) }
         return try CLIOutputParser.parseContainerList(data: result.stdout)
+    }
+
+    func listVolumes() async throws -> VolumeList {
+        let containers = try await listContainers()
+        let result = try await execute(["volume", "list", "--format", "json"])
+        guard result.exitCode == 0 else { throw ContainerCLIError.nonZeroExit(result.exitCode) }
+        return try VolumeList(data: result.stdout, containers: containers.items)
     }
 
     func containerDetail(id: String) async throws -> ContainerDetail {
@@ -501,6 +509,20 @@ final class ContainerCLIClient: ContainerReading, SystemControlling, ContainerMe
             exitCode: result.exitCode,
             observedContainer: observed,
             matchedExpectation: observed.state == .stopped
+        )
+    }
+
+    func cleanContainer(id: String) async throws -> ContainerControlOutcome {
+        let current = try await requireContainer(id: id)
+        guard current.state == .running else { throw ProblemDetail(code: .stateConflict) }
+        let result = try await execute(["clean", id], timeout: mutationTimeout)
+        guard result.exitCode == 0 else { throw ContainerCLIError.nonZeroExit(result.exitCode) }
+        let acknowledged = String(decoding: result.stdout, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        let observed = try await requireContainer(id: id)
+        return ContainerControlOutcome(
+            exitCode: result.exitCode,
+            observedContainer: observed,
+            matchedExpectation: acknowledged == id && observed.state == .running
         )
     }
 

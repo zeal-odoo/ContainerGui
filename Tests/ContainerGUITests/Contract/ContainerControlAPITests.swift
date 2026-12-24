@@ -10,6 +10,32 @@ final class ContainerControlAPITests: XCTestCase {
     private let origin = "http://127.0.0.1:8787"
     private let idempotencyName = HTTPField.Name("Idempotency-Key")!
 
+    func testCleanRequiresConfirmationAndDeduplicates() async throws {
+        let controller = StubController(state: .running)
+        let app = makeApplication(controller: controller)
+        let headers: HTTPFields = [.origin: origin, .contentType: "application/json", idempotencyName: UUID().uuidString]
+        try await app.testLocal { client in
+            for name in ["other", "demo", "demo"] {
+                try await client.execute(
+                    uri: "/api/v1/containers/demo/clean", method: .post, headers: headers,
+                    body: ByteBuffer(string: #"{"confirmationTarget":"\#(name)"}"#)
+                ) { response in
+                    if name == "other" {
+                        let problem = try JSONDecoder.containerGUI.decode(ProblemDetail.self, from: response.body)
+                        XCTAssertEqual(problem.code, .confirmationMismatch)
+                    } else {
+                        XCTAssertEqual(response.status, .accepted)
+                        let operation = try JSONDecoder.containerGUI.decode(ContainerGUI.Operation.self, from: response.body)
+                        XCTAssertEqual(operation.kind, .cleanContainer)
+                    }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            let calls = await controller.calls
+            XCTAssertEqual(calls, ["clean"])
+        }
+    }
+
     func testStartAcceptanceReplayAndOperationPolling() async throws {
         let controller = StubController(state: .stopped)
         let app = makeApplication(controller: controller)
@@ -426,6 +452,11 @@ private actor StubController: ContainerControlling {
             return ContainerControlOutcome(exitCode: 0, observedContainer: summary(), matchedExpectation: false)
         }
         state = .running
+        return ContainerControlOutcome(exitCode: 0, observedContainer: summary(), matchedExpectation: true)
+    }
+
+    func cleanContainer(id _: String) async throws -> ContainerControlOutcome {
+        calls.append("clean")
         return ContainerControlOutcome(exitCode: 0, observedContainer: summary(), matchedExpectation: true)
     }
 

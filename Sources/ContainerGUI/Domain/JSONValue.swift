@@ -121,7 +121,7 @@ enum JSONValue: Codable, Equatable, Sendable {
     }
 
     private static func isSensitive(_ key: String) -> Bool {
-        let normalized = key.lowercased().replacingOccurrences(of: "-", with: "_")
+        let normalized = key.lowercased().replacingOccurrences(of: "-", with: "_").replacingOccurrences(of: ".", with: "_")
         if normalized == SSHCreateConfiguration.publicKeyEnvironmentName.lowercased() {
             return true
         }

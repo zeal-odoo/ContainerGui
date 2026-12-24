@@ -12,20 +12,20 @@ function loadFunction(name, context = {}) {
 }
 
 test("workspace navigation shows exactly one view and retains a safe fallback", () => {
-  const links = ["containers", "images", "registry", "disks"].map((view) => ({
+  const links = ["containers", "images", "registry", "volumes", "disks"].map((view) => ({
     dataset: { view },
     setAttribute(name, value) { this[name] = value; },
     removeAttribute(name) { delete this[name]; }
   }));
   const context = {
     state: {},
-    elements: { containersSection: {}, imagesSection: {}, remoteRegistrySection: {}, diskHealthSection: {}, pageTitle: {}, openCreateContainerButton: {} },
+    elements: { containersSection: {}, imagesSection: {}, remoteRegistrySection: {}, diskHealthSection: {}, volumesSection: {}, pageTitle: {}, openCreateContainerButton: {} },
     document: { querySelectorAll: () => links },
     window: { location: { hash: "#images" } },
     stopFollowingLogs: () => {},
   };
   const renderWorkspace = loadFunction("renderWorkspace", context);
-  for (const [hash, view, title] of [["#images", "images", "本机镜像"], ["#registry", "registry", "镜像仓库"], ["#disks", "disks", "硬盘健康"], ["#containers", "containers", "容器"], ["#main", "containers", "容器"], ["#__proto__", "containers", "容器"]]) {
+  for (const [hash, view, title] of [["#images", "images", "本机镜像"], ["#registry", "registry", "镜像仓库"], ["#disks", "disks", "硬盘健康"], ["#volumes", "volumes", "数据卷"], ["#containers", "containers", "容器"], ["#main", "containers", "容器"], ["#__proto__", "containers", "容器"]]) {
     context.window.location.hash = hash;
     renderWorkspace();
     assert.equal(context.state.activeView, view);
@@ -34,7 +34,8 @@ test("workspace navigation shows exactly one view and retains a safe fallback", 
     assert.equal(context.elements.imagesSection.hidden, view !== "images");
     assert.equal(context.elements.remoteRegistrySection.hidden, view !== "registry");
     assert.equal(context.elements.diskHealthSection.hidden, view !== "disks");
-    assert.equal(context.elements.openCreateContainerButton.hidden, view === "registry" || view === "disks");
+    assert.equal(context.elements.volumesSection.hidden, view !== "volumes");
+    assert.equal(context.elements.openCreateContainerButton.hidden, view === "registry" || view === "disks" || view === "volumes");
     assert.equal(links.filter((link) => link["aria-current"] === "page").length, 1);
   }
 });
@@ -101,6 +102,7 @@ function containerListContext(containers) {
   ].map((id) => [id, node()]));
   elements.containerRows.append(elements.runningContainerRows, elements.inactiveContainerRows);
   elements.searchInput = { value: "" };
+  elements.labelInput = { value: "" };
   return {
     elements, state: { containers, submitting: false }, document,
     stateLabels: { running: "运行中", stopped: "已停止", created: "已创建", unknown: "未知" },
@@ -350,4 +352,54 @@ test("a failed health request clears the previous healthy sidebar state", async 
   assert.equal(context.elements.healthCard.dataset.state, "unavailable");
   assert.equal(dot.className, "status-dot unavailable");
   assert.equal(context.elements.healthDetail.textContent, "Connection lost");
+});
+
+test("literal label key and value filters combine with search and hide empty groups", () => {
+  const context = containerListContext([
+    { id: "db", displayName: "db", state: "running", labels: { project: "Blue", owner: "x=y" } },
+    { id: "web", displayName: "web", state: "stopped", labels: { project: "blue" } },
+    { id: "legacy", displayName: "legacy", state: "running" }
+  ]);
+  const render = loadFunction("renderContainers", context);
+  const ui = context.elements;
+  for (const [filter, search, running, inactive] of [
+    ["project", "", 1, 1], ["project=Blue，owner=x=y", "", 1, 0], ["project=blue", "web", 0, 1],
+    ["project=blue", "db", 0, 0], ["toString", "", 0, 0], ["", "", 2, 1]
+  ]) {
+    ui.labelInput.value = filter;
+    ui.searchInput.value = search;
+    render();
+    assert.equal(ui.runningContainerGroup.hidden, running === 0);
+    assert.equal(ui.inactiveContainerGroup.hidden, inactive === 0);
+    assert.equal(ui.runningContainerRows.children.length, running);
+    assert.equal(ui.inactiveContainerRows.children.length, inactive);
+  }
+});
+
+test("clean requires confirmation for the exact target", async () => {
+  const calls = [];
+  let confirmed = false;
+  const clean = loadFunction("cleanContainer", {
+    requestConfirmation: async (_title, _message, id) => id === "db" && confirmed,
+    submitContainerOperation: (...args) => calls.push(args)
+  });
+  await clean({ id: "db" });
+  assert.equal(calls.length, 0);
+  confirmed = true;
+  await clean({ id: "db" });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "clean");
+  assert.equal(calls[0][1], "db");
+  assert.equal(calls[0][2].confirmationTarget, "db");
+});
+
+test("label suggestions use the full snapshot and suppress redacted values", () => {
+  let options;
+  const elements = { totalCount: {}, runningCount: {}, stoppedCount: {}, observedAt: {},
+    labelOptions: { replaceChildren(...rows) { options = rows.map((item) => item.value); } } };
+  const update = loadFunction("updateStatistics", {
+    elements, Option: function (_, value) { this.value = value; }, formatTime: () => ""
+  });
+  update({ items: [{ labels: { project: "test", token: "[REDACTED]" } }, { labels: { project: "test" } }, {}] });
+  assert.deepEqual(options, ["project", "project=test", "token"]);
 });

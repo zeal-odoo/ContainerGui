@@ -1,3 +1,3 @@
 enum AppVersion {
-    static let current = "2.30.1"
+    static let current = "2.31.0"
 }

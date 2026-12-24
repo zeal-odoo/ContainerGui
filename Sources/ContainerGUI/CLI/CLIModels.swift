@@ -299,6 +299,8 @@ enum CLIOutputParser {
             ipv6Address: network?["ipv6Address"]?.stringValue,
             createdAt: configuration["creationDate"]?.stringValue.flatMap(parseDate),
             publishedPorts: publishedPorts(from: configuration["publishedPorts"]),
+            labels: configuration["labels"]?.redacted().objectValue?.compactMapValues(\.stringValue),
+            volumeMounts: configuration["mounts"]?.arrayValue?.compactMap(VolumeMount.init),
             ssh: ContainerSSHConnection(labels: labels),
             observedAt: observedAt
         )

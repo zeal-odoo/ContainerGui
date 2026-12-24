@@ -65,6 +65,16 @@ enum ContainerControlRoutes {
             )
             return try accepted(operation)
         }
+        router.post("/api/v1/containers/:containerId/clean") { request, context in
+            let id = try validContainerID(context.parameters.require("containerId"))
+            let key = try idempotencyKey(request)
+            let body: ConfirmedTargetRequest
+            do { body = try await request.decode(as: ConfirmedTargetRequest.self, context: context) }
+            catch { throw ProblemDetail(code: .validationFailed) }
+            return try accepted(try await service.submitClean(
+                id: id, confirmationTarget: body.confirmationTarget, idempotencyKey: key
+            ))
+        }
         router.post("/api/v1/containers/:containerId/restart") { request, context in
             let id = try validContainerID(context.parameters.require("containerId"))
             let key = try idempotencyKey(request)

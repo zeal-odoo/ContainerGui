@@ -6,11 +6,13 @@ A lightweight local web interface for Apple [`container`](https://github.com/app
 
 [中文](#中文说明) · [English](#english-guide)
 
-**源码 / Source v2.30.1 · [已发布 PKG v2.28.2 / Published PKG](https://github.com/zeal-odoo/ContainerGui/releases/tag/v2.28.2)** · Apple `container` `1.3.x / 1.4.x (≥1.4.1) / 1.5.x / 1.6.x / 1.7.x (≥1.7.1)` · `http://127.0.0.1:8787`
+**[Container GUI v2.31.0](https://github.com/zeal-odoo/ContainerGui/releases/tag/v2.31.0) · [下载 PKG / Download PKG](https://github.com/zeal-odoo/ContainerGui/releases/download/v2.31.0/ContainerGUI-2.31.0-arm64.pkg)** · Apple `container` 1.3.x / 1.4.1+ / 1.5.x / 1.6.x / 1.7.1+ / 1.8.x · `http://127.0.0.1:8787`
 
-v2.30.0 在“硬盘健康”页面新增累计使用时间，以“几年/几月/几天”显示硬盘累计通电时长，并保留原始小时数。健康、空间和时间信息在页面可见时每 5 秒自动更新。继续兼容 Apple Container 1.7.1 及原有版本范围，GUI 不会自动安装或重启引擎。
+v2.31.0 支持 Apple Container 1.8.0。在容器页按标签键或键值对筛选，多个条件用逗号分隔并同时匹配。运行中容器的详情页提供“回收空闲空间”，确认后仅对选定容器执行 `container clean`。
 
-v2.30.0 adds cumulative power-on time to Disk health, shown as years/months/days alongside the original hour count. Health, space and usage readings refresh every five seconds while visible. Apple Container 1.7.1 and the existing compatibility range remain supported; the GUI does not automatically install or restart the engine.
+“数据卷”页每 5 秒显示本机命名卷的挂载关系、日志保护、容量、卷内空闲量及 Mac 已分配空间，空闲不足 10% 时提示。仅读取默认位置的 ext4 镜像元数据，使用中的计数可能滞后，读取受限时显示未知。升级引擎不会为旧卷自动开启日志。
+
+v2.31.0 supports Apple Container 1.8.0, exact label filters (comma-separated conditions must all match) and manual space reclamation for a confirmed running container. Volumes refreshes every five seconds while visible. It shows mounts, journal protection, estimated usage, Mac allocation and warnings below 10% free. Only local ext4 image metadata in the default volume directory is read. Counts can lag and unavailable readings stay unknown. Existing volumes retain their original journal settings.
 
 > Container GUI is a local, single-user tool. It never listens on the LAN or public Internet and is not a replacement for Docker Desktop, Compose, Kubernetes, or a multi-user remote administration platform.
 >
@@ -58,9 +60,9 @@ ANE 是**整机所有应用**的估算功耗，不计入容器合计，也不是
 - Apple silicon Mac
 - macOS 26
 - Xcode 提供的 Swift 6.1 或更高版本（仅从源码运行或打包时需要；安装 `.pkg` 不需要）
-- Apple `container` CLI `1.3.x`、`1.4.x`（从 `1.4.1` 起）、`1.5.x`、`1.6.x` 或 `1.7.x`（从 `1.7.1` 起）；兼容性测试覆盖 `1.3.1`、`1.4.1`、`1.5.0`、`1.6.1` 与 `1.7.1`。其他次版本需另行验证。
+- Apple Container CLI 支持 1.3.x、1.4.x（从 1.4.1 起）、1.5.x、1.6.x、1.7.x（从 1.7.1 起）和 1.8.x。兼容测试覆盖 1.3.1、1.4.1、1.5.0、1.6.1、1.7.1 和 1.8.0。
 
-v2.28.2 兼容 Container 1.7.1，保留旧版输出解析。安装新版 CLI 后，正在运行的后台服务可能仍是旧版；应单独核对服务版本，并等待数据库操作结束后再安排重启。GUI 不会自动升级或重启引擎。验证范围见 [1.7.1 兼容性记录](specs/001-container-web-gui/verification/container-1.7.1.md)；历史记录：[1.6.1](specs/001-container-web-gui/verification/container-1.6.1.md)、[1.5.0](specs/001-container-web-gui/verification/container-1.5.0.md)。
+安装新版 CLI 后，请分别核对命令行和后台服务版本，等待数据库操作完成后再重启引擎。GUI 不会自动安装或重启引擎。参阅 [Apple Container 1.8.0 发行说明](https://github.com/apple/container/releases/tag/1.8.0) 和[历史兼容记录](specs/001-container-web-gui/verification/container-1.7.1.md)。
 
 从 Apple 官方 [Releases](https://github.com/apple/container/releases) 安装签名安装包，然后确认 CLI 和系统服务可用：
 
@@ -72,7 +74,7 @@ container system status
 
 ### 安装 .pkg（推荐）
 
-从 [GitHub Releases](https://github.com/zeal-odoo/ContainerGui/releases/latest) 下载 `ContainerGUI-<VERSION>-arm64.pkg` 和对应的 `.sha256` 文件。当前版本为 `2.28.2`，下面的版本号应替换成实际下载文件中的版本。
+从 [GitHub Releases](https://github.com/zeal-odoo/ContainerGui/releases/latest) 下载 `ContainerGUI-<VERSION>-arm64.pkg` 和对应的 `.sha256` 文件。当前版本为 `2.31.0`，下面的版本号应替换成实际下载文件中的版本。
 
 ```bash
 CONTAINER_GUI_VERSION="REPLACE_WITH_DOWNLOADED_VERSION"
@@ -349,9 +351,9 @@ Cumulative usage is read from the drive's own power-on hours using an installed 
 - Apple silicon Mac
 - macOS 26
 - Swift 6.1 or later from Xcode (required only to run from source or build a package; not required for `.pkg` installation)
-- Apple `container` CLI `1.3.x`, `1.4.x` (starting at `1.4.1`), `1.5.x`, `1.6.x`, or `1.7.x` (starting at `1.7.1`); compatibility tests cover `1.3.1`, `1.4.1`, `1.5.0`, `1.6.1`, and `1.7.1`. Other minor versions require separate validation.
+- Apple Container CLI 1.3.x, 1.4.x from 1.4.1, 1.5.x, 1.6.x, 1.7.x from 1.7.1 and 1.8.x. Compatibility tests cover 1.3.1, 1.4.1, 1.5.0, 1.6.1, 1.7.1 and 1.8.0.
 
-v2.28.2 supports Container 1.7.1 while retaining legacy output parsing. Installing a new CLI can leave the running server on its earlier version. Check the server independently and schedule its restart after database operations finish. The GUI does not automatically upgrade or restart the engine. See the [1.7.1 compatibility record](specs/001-container-web-gui/verification/container-1.7.1.md) and historical records for [1.6.1](specs/001-container-web-gui/verification/container-1.6.1.md) and [1.5.0](specs/001-container-web-gui/verification/container-1.5.0.md).
+Check CLI and server versions independently and wait for database jobs to finish before restarting the engine. The GUI never installs or restarts the engine automatically. See the [Apple Container 1.8.0 release notes](https://github.com/apple/container/releases/tag/1.8.0) and [earlier compatibility checks](specs/001-container-web-gui/verification/container-1.7.1.md).
 
 Install the signed package from Apple’s official [Releases](https://github.com/apple/container/releases), then verify the CLI and system service:
 
@@ -363,7 +365,7 @@ container system status
 
 ### Install the .pkg (recommended)
 
-Download `ContainerGUI-<VERSION>-arm64.pkg` with its `.sha256` file from [GitHub Releases](https://github.com/zeal-odoo/ContainerGui/releases/latest). The current version is `2.28.2`; replace the version below with the version in the downloaded filename.
+Download `ContainerGUI-<VERSION>-arm64.pkg` with its `.sha256` file from [GitHub Releases](https://github.com/zeal-odoo/ContainerGui/releases/latest). The current version is `2.31.0`. Replace the version below with the version in the downloaded filename.
 
 ```bash
 CONTAINER_GUI_VERSION="REPLACE_WITH_DOWNLOADED_VERSION"

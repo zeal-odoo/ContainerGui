@@ -21,7 +21,7 @@ final class ReadOnlyCLISmokeTests: XCTestCase {
 
         let installation = try await client.installation()
         XCTAssertEqual(installation.compatibility, .supported)
-        XCTAssertTrue(["1.3.1", "1.4.1", "1.5.0", "1.6.1", "1.7.1"].contains(installation.semanticVersion ?? ""))
+        XCTAssertTrue(["1.3.1", "1.4.1", "1.5.0", "1.6.1", "1.7.1", "1.8.0"].contains(installation.semanticVersion ?? ""))
 
         let health = try await client.systemHealth()
         XCTAssertNotEqual(health.serviceState, .unknown)
@@ -33,6 +33,10 @@ final class ReadOnlyCLISmokeTests: XCTestCase {
 
         let list = try await client.listContainers()
         XCTAssertLessThanOrEqual(list.items.count, 1_000)
+        if installation.semanticVersion == "1.8.0" {
+            let volumes = try await client.listVolumes()
+            XCTAssertEqual(Set(volumes.items.map(\.name)).count, volumes.items.count)
+        }
         let images = try await client.listImages()
         XCTAssertLessThanOrEqual(images.items.count, 1_000)
         if let firstImage = images.items.first {

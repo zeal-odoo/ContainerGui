@@ -40,6 +40,9 @@ enum AppFactory {
             on: router,
             sampler: ANEPowerSampler(reader: IOReportANEEnergyReader())
         )
+        router.get("/api/v1/volumes") { _, _ in
+            try makeJSONResponse(try await reader.listVolumes())
+        }
         DiskHealthRoutes.register(on: router, service: DiskHealthService(reader: DiskHealthReader(executor: executor)))
         SSHStatusRoutes.register(
             on: router,

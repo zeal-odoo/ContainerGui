@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#191b20" media="(prefers-color-scheme: dark)">
   <title>Container GUI</title>
   <link rel="icon" href="/icons/cube.svg">
-  <link rel="stylesheet" href="/app.css?v=2.30.1">
+  <link rel="stylesheet" href="/app.css?v=2.31.0">
 </head>
 <body>
   <a class="skip-link" href="#main">跳到主要内容</a>
@@ -21,6 +21,7 @@
       <a href="#containers" data-view="containers" aria-current="page"><img src="/icons/window.svg" alt="" width="22" height="22"><span>容器</span></a>
       <a href="#images" data-view="images"><img src="/icons/square-3-stack-3d.svg" alt="" width="22" height="22"><span>本机镜像</span></a>
       <a href="#registry" data-view="registry"><img src="/icons/square-3-stack-3d.svg" alt="" width="22" height="22"><span>镜像仓库</span></a>
+      <a href="#volumes" data-view="volumes"><img src="/icons/volume.svg" alt="" width="22" height="22"><span>数据卷</span></a>
       <a href="#disks" data-view="disks"><img src="/icons/hard-drive.svg" alt="" width="22" height="22"><span>硬盘健康</span></a>
     </nav>
     <div class="sidebar-footer">
@@ -111,11 +112,17 @@
           </div>
           <p id="anePowerNote" class="host-usage-note">包含本机所有应用，非 Container GUI 专属。容器页可见时每 5 秒刷新，不受 AI 开关影响。</p>
         </section>
-        <div class="list-toolbar">
+        <div class="list-toolbar container-filters">
           <label class="search">
             <span class="sr-only">筛选容器</span>
             <img src="/icons/magnifying-glass.svg" alt="" width="20" height="20">
             <input id="searchInput" type="search" placeholder="搜索名称、镜像或 ID">
+          </label>
+          <label class="search">
+            <span class="sr-only">按标签筛选</span>
+            <img src="/icons/tag.svg" alt="" width="20" height="20">
+            <input id="labelInput" type="search" list="labelOptions" placeholder="标签键或键=值，多个用逗号分隔" autocomplete="off">
+            <datalist id="labelOptions"></datalist>
           </label>
         </div>
 
@@ -243,6 +250,36 @@
           </details>
         </div>
       </aside>
+    </section>
+
+    <section id="volumesSection" class="panel disk-health" aria-label="数据卷" hidden>
+      <div class="disk-health-toolbar">
+        <p>本机命名数据卷</p>
+        <button type="button" id="refreshVolumesButton" class="button secondary">立即刷新</button>
+      </div>
+      <div class="disk-health-summary" aria-label="数据卷统计">
+        <div><span>数据卷总数</span><strong id="volumeCount">—</strong></div>
+        <div><span>日志保护已开启</span><strong id="journalCount">—</strong></div>
+        <div><span>空间不足</span><strong id="lowSpaceCount">—</strong></div>
+        <div><span>未关联容器</span><strong id="unusedCount">—</strong></div>
+      </div>
+      <p class="quiet">每 5 秒读取 ext4 元数据。卷内用量可能滞后，Mac 占用按已分配的磁盘块估算。状态仅供预警，不能替代文件系统检查。</p>
+      <p class="quiet">1.8.0 新建卷默认开启日志，旧卷保持原设置。可在运行中容器的详情里回收空闲空间。</p>
+      <div class="volume-tools">
+        <label class="search">
+          <span class="sr-only">搜索数据卷或容器</span>
+          <img src="/icons/magnifying-glass.svg" alt="" width="20" height="20">
+          <input id="volumeSearch" type="search" placeholder="搜索数据卷或容器">
+        </label>
+        <select id="volumeFilter" aria-label="筛选数据卷">
+          <option value="all">全部数据卷</option>
+          <option value="attention">需要关注</option>
+          <option value="unprotected">日志保护未开启</option>
+          <option value="unused">未关联容器</option>
+        </select>
+        <span id="volumeStatus" class="quiet" role="status"></span>
+      </div>
+      <div id="volumeCards" class="disk-health-cards"></div>
     </section>
 
     <section id="diskHealthSection" class="panel disk-health" aria-label="硬盘健康" aria-busy="false" hidden>
@@ -612,14 +649,15 @@
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <script src="/ssh-key-generator.js" defer></script>
   <script src="/odoo-create-form.js" defer></script>
-  <script src="/odoo-database.js?v=2.30.1" defer></script>
+  <script src="/odoo-database.js?v=2.31.0" defer></script>
   <script src="/pagination.js" defer></script>
-  <script src="/update-check.js?v=2.30.1" defer></script>
-  <script src="/container-update.js?v=2.30.1" defer></script>
-  <script src="/i18n.js?v=2.30.1" defer></script>
-  <script src="/ai-log-history.js?v=2.30.1" defer></script>
-  <script src="/ai-logs.js?v=2.30.1" defer></script>
-  <script src="/disk-health.js?v=2.30.1" defer></script>
-  <script src="/app.js?v=2.30.1" defer></script>
+  <script src="/update-check.js?v=2.31.0" defer></script>
+  <script src="/container-update.js?v=2.31.0" defer></script>
+  <script src="/i18n.js?v=2.31.0" defer></script>
+  <script src="/ai-log-history.js?v=2.31.0" defer></script>
+  <script src="/ai-logs.js?v=2.31.0" defer></script>
+  <script src="/disk-health.js?v=2.31.0" defer></script>
+  <script src="/volumes.js?v=2.31.0" defer></script>
+  <script src="/app.js?v=2.31.0" defer></script>
 </body>
 </html>
